@@ -3,18 +3,23 @@ import hashlib
 import json
 import secrets
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
 
 IMAGE = "ipfs/kubo:v0.43.1"
 INIT = """umask 077
-ipfs init --empty-repo
+ipfs init --empty-repo --profile=autoconf-off
 printf '/key/swarm/psk/1.0.0/\n/base16/\n%s\n' "$LUMEN_SWARM_KEY" > "$IPFS_PATH/swarm.key"
 ipfs bootstrap rm --all
 ipfs config --json Discovery.MDNS.Enabled false
 ipfs config Routing.Type none
+ipfs config --json AutoTLS.Enabled false
+ipfs config --json Addresses.API '"/ip4/127.0.0.1/tcp/5001"'
+ipfs config --json Addresses.Gateway '[]'
 ipfs config --json Addresses.Swarm '["/ip4/0.0.0.0/tcp/4001"]'
 unset LUMEN_SWARM_KEY
+export LIBP2P_FORCE_PNET=1
 exec ipfs daemon
 """
 
@@ -41,18 +46,28 @@ def laboratory():
         names.append(name)
         docker("run", "-d", "--name", name, "--network", network,
                "--memory", "512m", "--cpus", "1", "--pids-limit", "256",
-               "-e", "IPFS_PATH=/data/ipfs", "-e", "LIBP2P_FORCE_PNET=1",
+               "-e", "IPFS_PATH=/data/ipfs",
                "-e", "LUMEN_SWARM_KEY=" + key,
                "--entrypoint", "/bin/sh", IMAGE, "-ec", INIT)
         deadline = time.monotonic() + 60
+        last_error = "not ready"
         while time.monotonic() < deadline:
+            if docker("inspect", "-f", "{{.State.Running}}", name).decode().strip() != "true":
+                break
             try:
                 # A local repository can answer 'id' before the daemon is ready.
                 ipfs(name, "swarm", "peers", timeout=5)
                 return name
-            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-                time.sleep(0.5)
-        raise RuntimeError("Kubo did not become ready: " + suffix)
+            except subprocess.CalledProcessError as exc:
+                last_error = (exc.stderr or b"").decode(errors="replace").replace(key, "[redacted]")
+            except subprocess.TimeoutExpired:
+                last_error = "RPC readiness probe timed out"
+            time.sleep(0.5)
+        logs = subprocess.run(["docker", "logs", "--tail", "100", name],
+                              capture_output=True, timeout=15)
+        diagnostic = (logs.stdout + logs.stderr).decode(errors="replace").replace(key, "[redacted]")
+        print(f"Kubo startup diagnostics ({suffix}): {diagnostic}", file=sys.stderr)
+        raise RuntimeError(f"Kubo did not become ready: {suffix}; last RPC error: {last_error}")
 
     try:
         yield start
