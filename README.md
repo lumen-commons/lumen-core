@@ -16,3 +16,10 @@ python -m lumen.experiment
 Python 3.10+ recommended. The experiment uses temporary directories and deletes them on exit. It makes no network requests. This is not a P2P network or an LLM; it is a reproducible storage-model test. Energy and real-world availability are not yet measured.
 
 See [MANIFESTO](MANIFESTO.md), [ARCHITECTURE](ARCHITECTURE.md), [GOVERNANCE](GOVERNANCE.md), [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md). The existing repository's AGPL-3.0 license applies to code; third-party content requires its own compatible license.
+
+## Network research
+
+- [LUM-002A](research/LUM-002A.md): independent loopback HTTP processes; CI passed. Run `python -m lumen.network_experiment`.
+- [LUM-002B](research/LUM-002B.md): isolated IPFS/libp2p containers; execution pending at submission. Run `python -m lumen.ipfs_experiment` with Docker available.
+
+Neither experiment establishes multi-host availability or environmental superiority. Do not deploy the experimental nodes publicly.
