@@ -24,3 +24,15 @@ The assumed domain floor survives any two domain outages only if remaining assig
 ## Next gate
 
 Obtain consented real availability traces and failure-domain information; test temporal correlation, node churn, repair traffic, disk quotas, privacy and holdout performance under drift. Enforce minimum redundancy and do not remove a copy until replacement integrity is verified. Do not recruit volunteers or claim environmental superiority on these results.
+
+## Recorded results (CI run 46419108572)
+
+The adaptive simulation and its unit tests passed. The overall workflow failed in the separate IPFS startup job; a repository-lock race correction was submitted before merging.
+
+| Scenario | Fixed 3 worst availability | Fixed 5 worst availability | Adaptive copies | Adaptive worst availability | Savings vs fixed 5 | Joint target + savings |
+|---|---:|---:|---:|---:|---:|---|
+| Stable | 99.60% | 100% | 3 | 99.60% | 40% | Pass |
+| Intermittent | 95.70% | 99.55% | 4 | 98.25% | 20% | Fail |
+| Distribution shift | 85.90% | 96.20% | 3 | 85.75% | 40% | Fail |
+
+The target is 99.5% for every object. Only the stable scenario supports the conditional storage-saving hypothesis. Do not deploy the adaptive policy. Training-only selection did not generalize under intermittent conditions or drift; even fixed-five failed in the shifted scenario. These are synthetic data, not physical measurements. [Original run](https://github.com/lumen-commons/lumen-core/actions/runs/46419108572).
