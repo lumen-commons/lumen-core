@@ -1,0 +1,14 @@
+{
+  "experiment": "LUM-001",
+  "mode": "local_simulation",
+  "documents": 100,
+  "peers": 5,
+  "replicas": 3,
+  "outage_scenarios": 10,
+  "recovery_attempts": 1000,
+  "correct_recoveries": 1000,
+  "corruption_detected": true,
+  "corruption_recovery": true,
+  "energy_measured": false,
+  "network_tested": false
+}
