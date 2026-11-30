@@ -20,6 +20,10 @@ See [MANIFESTO](MANIFESTO.md), [ARCHITECTURE](ARCHITECTURE.md), [GOVERNANCE](GOV
 ## Network research
 
 - [LUM-002A](research/LUM-002A.md): independent loopback HTTP processes; CI passed. Run `python -m lumen.network_experiment`.
-- [LUM-002B](research/LUM-002B.md): isolated IPFS/libp2p containers; execution pending at submission. Run `python -m lumen.ipfs_experiment` with Docker available.
+- [LUM-002B](research/LUM-002B.md): isolated IPFS/libp2p containers; three of three verified recoveries in [CI run 46415958074](https://github.com/lumen-commons/lumen-core/actions/runs/46415958074). Run `python -m lumen.ipfs_experiment` with Docker available.
 
 Neither experiment establishes multi-host availability or environmental superiority. Do not deploy the experimental nodes publicly.
+
+## Environmental research
+
+[LUM-003 — The Earth Benchmark](research/LUM-003.md) compares matched logical copies using a single-host resource-overhead proxy, and defines a separate physical wall-energy measurement protocol. Run `python -m lumen.earth_benchmark`. No environmental advantage is claimed without comparable physical measurements.

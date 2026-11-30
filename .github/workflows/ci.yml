@@ -40,3 +40,24 @@ jobs:
             cat lum-002b.json
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
+  earth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Run matched-copy topology benchmark
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m lumen.earth_benchmark | tee lum-003a.json
+          {
+            echo '## LUM-003A — resource proxies only'
+            echo '~~~json'
+            cat lum-003a.json
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
