@@ -172,21 +172,11 @@ def experiment(root,encode,identity,dim,docs=DOCUMENTS,queries=QUERIES,
                 return {"query":queries[j],"search_ms":elapsed,
                         "matches_exact":ids==reference,"reference_ids":reference,
                         "expected_top1":bool(ids and ids[0]==expected[j]),**result}
-            # Warm every query, then stop a peer known to have answered the last query.
+            # Stop a peer selected by the normal policy for the next request.
             scenarios["all_online"]=[row(j) for j in range(len(queries))]
-            victim=scenarios["all_online"][-1]["responding_peers"][0]
+            victim=router.select(list(range(len(ports))),set())[0]
             stop_peer(processes[victim])
-            # Force first detection by probing that same peer if selection changes:
-            # use the observed selection, then explicitly report whether failure was detected.
             scenarios["first_failure"]=[row(0)]
-            # If coverage selection avoided victim, a direct health probe is needed.
-            if not router.peers[victim].failed:
-                # Select no artificial fault notification; force a real search by marking
-                # the other healthy peer's EWMA high enough to prefer the victim.
-                for i,p in enumerate(router.peers):
-                    if i!=victim: p.ewma=.5
-                router.peers[victim].ewma=.001
-                scenarios["first_failure"].append(row(0))
             scenarios["one_offline_warm"]=[row(j) for j in range(len(queries))]
             # Discovery is explicit, recovery is automatic on the next due query.
             processes[victim],port=start_peer(paths[victim],Path(td)/f"ready-{victim}.json")
@@ -194,8 +184,8 @@ def experiment(root,encode,identity,dim,docs=DOCUMENTS,queries=QUERIES,
             delay=max(0,router.peers[victim].open_until-time.monotonic())
             time.sleep(delay+.03)
             scenarios["restarted"]=[row(j) for j in range(len(queries))]
-            # Stop the two peers that actually served the last request.
-            lost=scenarios["restarted"][-1]["responding_peers"][:2]
+            # Stop the pair selected by the normal policy for the next request.
+            lost=router.select([i for i,p in enumerate(router.peers) if not p.failed],set())[:2]
             for i in lost:
                 stop_peer(processes[i])
             scenarios["two_offline_detection"]=[row(0)]
@@ -206,7 +196,7 @@ def experiment(root,encode,identity,dim,docs=DOCUMENTS,queries=QUERIES,
     full_names=("all_online","first_failure","one_offline_warm","restarted")
     full_ok=all(r["matches_exact"] and r["inventory_covered"]==len(docs) and not r["rejected_responses"]
                 for name in full_names for r in scenarios[name])
-    warm_ok=all(victim in r["unavailable_peers"] and victim not in r["attempted_peers"]
+    warm_ok=victim in scenarios["first_failure"][0]["failed_this_query"] and all(victim in r["unavailable_peers"] and victim not in r["attempted_peers"]
                 for r in scenarios["one_offline_warm"])
     recovery_ok=any(victim in r["recovered_peers"] for r in scenarios["restarted"])
     partial_ok=all(r["degraded"] and r["inventory_covered"]<len(docs)
