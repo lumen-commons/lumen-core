@@ -196,11 +196,22 @@ def run(nodes=2048, requests=300, seeds=(20261130, 20261131, 20261132), k=16):
                 "eligibility_checks": sum(r["eligibility_checks"] for r in rows),
                 "failed_attempts": sum(r["failed_attempts"] for r in rows),
                 "cluster_fallbacks": sum(r["cluster_fallbacks"] for r in rows)}
+    gates = {}
+    for policy in ("kmeans_lare", "minibatch_lare", "emeans_lare"):
+        gates[policy] = {}
+        for scenario, rows in summary.items():
+            base, trial = rows["lare"], rows[policy]
+            a, b = base["median_trial_p95_success_ms"], trial["median_trial_p95_success_ms"]
+            gates[policy][scenario] = {
+                "completion_within_0_5pp": trial["completion_rate"] >= base["completion_rate"]-.005,
+                "p95_within_5_percent": a is not None and b is not None and b <= 1.05*a,
+                "lower_total_router_cpu": trial["median_total_router_cpu_seconds"] < base["median_total_router_cpu_seconds"]}
+        gates[policy]["passes_all_scenarios"] = all(all(v.values()) for v in gates[policy].values())
     return {"experiment": "LUM-006A", "scope": "synthetic_application_level_routing",
             "nodes": nodes, "requests_per_trial": requests, "clusters": k, "seeds": list(seeds),
             "faiss_version": faiss.__version__, "sklearn_version": sklearn.__version__,
             "numpy_version": np.__version__, "energy_wh": None, "carbon_gco2e": None,
-            "real_network_validated": False, "summary": summary, "trials": trials}
+            "real_network_validated": False, "summary": summary, "decision_gates": gates, "trials": trials}
 
 
 if __name__ == "__main__":
