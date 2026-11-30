@@ -263,7 +263,7 @@ def demo(root, docs, encode, identity, dim, queries, expected, k=3):
                     answer=search(ports,manifest,q,k,dim)
                     ids=[r["record"]["id"] for r in answer["results"]]
                     rows.append({"query":text,"expected_id":wanted,"reference_ids":reference,
-                                 "matches_exact":ids==reference,"expected_top1":bool(ids and ids[0]==wanted),
+                                 "matches_exact":ids==reference,"expected_top1":(bool(ids and ids[0]==wanted) if wanted is not None else None),
                                  "search_ms":(time.perf_counter()-t)*1000,**answer})
                 scenarios[name]=rows
         finally:
@@ -271,6 +271,8 @@ def demo(root, docs, encode, identity, dim, queries, expected, k=3):
                 stop_peer(p)
     full_ok=all(r["matches_exact"] and r["inventory_covered"]==len(docs) and not r["rejected_entries"]
                 for name in ("all_online","one_offline","restarted") for r in scenarios[name])
+    full_ok=full_ok and all(r["unavailable_peers"]==([0] if name=="one_offline" else [])
+                            for name in ("all_online","one_offline","restarted") for r in scenarios[name])
     outage_ok=all(r["degraded"] and len(r["unavailable_peers"])==2 and r["inventory_covered"]<len(docs)
                   for r in scenarios["two_offline"])
     return {"experiment":"LUM-004C","scope":"three_loopback_processes_one_host",
@@ -300,12 +302,14 @@ def main():
     p.add_argument("--ready",type=Path)
     p.add_argument("--root",type=Path,default=Path(".lumen-federation"))
     p.add_argument("--out",type=Path,default=Path("lum-004c.json"))
+    p.add_argument("--query", help="Search arbitrary English text in the same four scenarios")
     a=p.parse_args()
     if a.serve:
         serve(a.serve,a.ready)
         return
     encode,identity=real_encoder()
-    report=demo(a.root,DOCUMENTS,encode,identity,DIM,QUERIES,EXPECTED)
+    queries,expected=([a.query],[None]) if a.query else (QUERIES,EXPECTED)
+    report=demo(a.root,DOCUMENTS,encode,identity,DIM,queries,expected)
     write_json(a.out,report)
     print("REPORT:",a.out.resolve())
     if not report["all_full_coverage_scenarios_match_exact"] or not report["two_peer_loss_disclosed"]:
