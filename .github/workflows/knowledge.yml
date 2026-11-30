@@ -1,0 +1,30 @@
+name: LUMEN Knowledge Research
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_knowledge.py -v
+      - name: Record retrieval experiment
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m lumen.knowledge_search | tee lum-004a.json
+          {
+            echo '## LUM-004A — lexical retrieval'
+            echo '~~~json'
+            cat lum-004a.json
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
