@@ -44,6 +44,8 @@ def issue(root, addresses, port, entries, identity, dim):
             .not_valid_before(now-timedelta(minutes=5)).not_valid_after(now+timedelta(days=30)))
     ca=(builder(ca_name,ca_name,ca_key)
         .add_extension(x509.BasicConstraints(ca=True,path_length=0),True)
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()),False)
+        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),False)
         .add_extension(x509.KeyUsage(False,False,False,False,False,True,True,False,False),True)
         .sign(ca_key,None))
     publisher=Ed25519PrivateKey.generate()
@@ -57,6 +59,8 @@ def issue(root, addresses, port, entries, identity, dim):
         key=Ed25519PrivateKey.generate()
         b=(builder(name(label),ca_name,key)
             .add_extension(x509.BasicConstraints(ca=False,path_length=None),True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),False)
             .add_extension(x509.KeyUsage(True,False,False,False,False,False,False,False,False),True)
             .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH if host else ExtendedKeyUsageOID.CLIENT_AUTH]),False))
         if host:
