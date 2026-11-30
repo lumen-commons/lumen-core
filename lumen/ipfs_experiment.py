@@ -55,8 +55,10 @@ def laboratory():
             if docker("inspect", "-f", "{{.State.Running}}", name).decode().strip() != "true":
                 break
             try:
-                # A local repository can answer 'id' before the daemon is ready.
-                ipfs(name, "swarm", "peers", timeout=5)
+                # Never open the repository from a CLI probe while init/daemon locks it.
+                # Explicit API mode fails on connection refusal without taking a repo lock.
+                docker("exec", name, "ipfs", "--api=/ip4/127.0.0.1/tcp/5001",
+                       "swarm", "peers", timeout=5)
                 return name
             except subprocess.CalledProcessError as exc:
                 last_error = (exc.stderr or b"").decode(errors="replace").replace(key, "[redacted]")
