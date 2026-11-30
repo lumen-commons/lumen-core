@@ -147,7 +147,10 @@ def run(args):
                 result[key] = {**latency, **relevance(ranks,keys,ids,qrels),
                     "exact_top10_recall":agreement,"train_seconds":train_seconds,
                     "build_seconds":build_seconds,"seed":seed,"nprobe":probes,
-                    "passes_quality_gate": agreement >= .95}
+                    "passes_quality_gate": agreement >= .95 and
+                    relevance(ranks,keys,ids,qrels)["ndcg_at_10"] >= result["dense_exact"]["ndcg_at_10"]-.01,
+                    "passes_index_latency_gate": latency["median_query_ms"] < result["dense_exact"]["median_query_ms"] and
+                    latency["p95_query_ms"] < result["dense_exact"]["p95_query_ms"]}
     return {"experiment":"LUM-004B","scope":"local_retrieval_only",
         "dataset":"BEIR SciFact test","dataset_md5":MD5,"model":MODEL,
         "model_revision":revision,"documents":len(ids),"queries":len(keys),
