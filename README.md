@@ -27,3 +27,5 @@ Neither experiment establishes multi-host availability or environmental superior
 ## Environmental research
 
 [LUM-003 — The Earth Benchmark](research/LUM-003.md) compares matched logical copies using a single-host resource-overhead proxy, and defines a separate physical wall-energy measurement protocol. Run `python -m lumen.earth_benchmark`. No environmental advantage is claimed without comparable physical measurements.
+
+The first local benchmark found higher distributed process overhead; [recorded results](research/LUM-003.md) are public. [LUM-003C — Adaptive Resource Allocation](research/LUM-003C.md) tests replica placement on synthetic availability traces, including distribution shift. Run `python -m lumen.adaptive_replication`. Physical energy and multi-host availability remain unvalidated.

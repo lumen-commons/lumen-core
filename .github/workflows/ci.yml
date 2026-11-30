@@ -61,3 +61,14 @@ jobs:
             cat lum-003a.json
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Run adaptive replication simulation
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m lumen.adaptive_replication | tee lum-003c.json
+          {
+            echo '## LUM-003C — synthetic availability only'
+            echo '~~~json'
+            cat lum-003c.json
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
