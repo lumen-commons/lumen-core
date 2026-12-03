@@ -37,13 +37,14 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(r.simulate(trace, c, "adaptive")["cache_hit_rate"], 0)
 
     def test_adaptive_prefers_warm_slower_node(self):
-        # First request: fast node has remote penalty; Windows wins.
-        # Second request: same prefix, Windows warm, still preferred.
-        c = dict(r.SCENARIOS["locality_light"], network=(0, 250))
-        trace = [r.Request(i * 1000, 1, 3, False, (1, 1), (False, False)) for i in range(2)]
+        # Short first request chooses Windows; second cold request would favor Ubuntu.
+        c = dict(r.SCENARIOS["locality_light"], network=(0, 240))
+        trace = [r.Request(0, 1, 2, False, (1, 1), (False, False)),
+                 r.Request(1000, 1, 4, False, (1, 1), (False, False))]
         result = r.simulate(trace, c, "adaptive")
         self.assertEqual(result["node_counts"], [2, 0])
         self.assertEqual(result["cache_hit_rate"], .5)
+        self.assertEqual(r.simulate(trace, c, "queue_aware_no_cache")["node_counts"], [1, 1])
 
     def test_report_all_scenarios_and_baselines(self):
         report = r.benchmark(2, 20)

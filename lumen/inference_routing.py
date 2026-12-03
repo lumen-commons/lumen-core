@@ -16,7 +16,7 @@ PROFILES = {
     "ubuntu": {"cold": 112.02626, "warm": 20.653252, "short_rate": 85.94883577, 
                "long_first": 85.144675, "long_rate": 58.178735},
 }
-POLICIES = ("round_robin", "fastest_static", "least_queue", "adaptive")
+POLICIES = ("round_robin", "fastest_static", "least_queue", "queue_aware_no_cache", "adaptive")
 SCENARIOS = {
     # Offered arrival spacing is exponential. Other parameters are synthetic.
     "locality_light": dict(interval=350, locality=.8, eviction=.05, network=(8, 8), jitter=.10),
@@ -89,6 +89,8 @@ def simulate(trace, config, policy):
             i = min(range(2), key=lambda j: (
                 max(0., estimated_free[j] - req.arrival - network[j] / 2),
                 score(j, False, False)))
+        elif policy == "queue_aware_no_cache":
+            i = min(range(2), key=lambda j: score(j, False, True))
         else:
             i = min(range(2), key=score)
         arrival = req.arrival + network[i] / 2
@@ -100,7 +102,7 @@ def simulate(trace, config, policy):
         finish = start + service_ms(profiles[i], req, actual_hit) * req.noise[i]
         actual_free[i] = finish
         estimated_free[i] = max(arrival, estimated_free[i]) + service_ms(
-            profiles[i], req, predicted_hit)
+            profiles[i], req, predicted_hit if policy == "adaptive" else False)
         last_prefix[i] = None if req.long else req.prefix
         latencies.append(finish + network[i] / 2 - req.arrival)
         queues.append(start - arrival)
