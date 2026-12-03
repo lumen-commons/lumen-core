@@ -1,0 +1,41 @@
+name: LUMEN Routing Simulation
+on:
+  pull_request:
+    paths:
+      - 'lumen/inference_routing.py'
+      - 'tests/test_inference_routing.py'
+      - 'research/LUM-007B.md'
+      - '.github/workflows/routing.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_inference_routing.py -v
+      - name: Run simulation
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m lumen.inference_routing --out lum-007b.json | tee routing-summary.json
+          {
+            echo '## LUM-007B — simulation only'
+            echo '~~~json'
+            cat routing-summary.json
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lum-007b-simulation
+          path: |
+            lum-007b.json
+            routing-summary.json
+          retention-days: 30
