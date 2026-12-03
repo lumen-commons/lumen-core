@@ -154,7 +154,7 @@ def reset_models():
         raise RuntimeError("Model unload not confirmed; stop rather than risk RAM pressure")
 
 
-def run_policy(policy, rows):
+def run_policy(policy, rows, router=route):
     start = time.perf_counter()
     result = {"policy": policy, "trials": [], "errors": [], "model_switches": 0,
               "model_activations": 0, "total_elapsed_ms": None}
@@ -164,7 +164,7 @@ def run_policy(policy, rows):
         for row in rows:
             tick = time.perf_counter()
             # Expected answer is never passed to route or to the LLM.
-            engine, answer = route(policy, row["category"], row["prompt"])
+            engine, answer = router(policy, row["category"], row["prompt"])
             meta = {**row, "engine": engine}
             try:
                 if engine != "deterministic":
