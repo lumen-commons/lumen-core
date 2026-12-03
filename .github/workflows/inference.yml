@@ -1,0 +1,81 @@
+name: LUMEN Inference Research
+on:
+  pull_request:
+    paths:
+      - 'lumen/inference_benchmark.py'
+      - 'tests/test_inference_benchmark.py'
+      - '.github/workflows/inference.yml'
+      - 'research/LUM-007A*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ubuntu-inference:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OLLAMA_HOST: '127.0.0.1:11434'
+      OLLAMA_NUM_PARALLEL: '1'
+      MODEL: 'qwen2.5:0.5b'
+      EXPECTED_DIGEST: 'a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Unit tests
+        run: python -m unittest discover -s tests -p test_inference_benchmark.py -v
+      - name: Install verified Ollama 0.40.19
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/ollama.tar.zst" https://github.com/ollama/ollama/releases/download/v0.40.19/ollama-linux-amd64.tar.zst
+          echo "8eb99f9dd91c82f4c51a2c891415bfbdf07bd43f627d82514c47dfd613d2070f  $RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama"
+          echo "$RUNNER_TEMP/ollama/bin" >> "$GITHUB_PATH"
+      - name: Run real local inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          ollama serve > ollama-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/version > ollama-version.json; then break; fi
+            sleep 1
+          done
+          python -c 'import json; assert json.load(open("ollama-version.json"))["version"] == "0.40.19"'
+          ollama pull "$MODEL"
+          python -c 'import os; from lumen.inference_benchmark import model_info; assert model_info(os.environ["MODEL"])["digest"] == os.environ["EXPECTED_DIGEST"], "Model digest mismatch; not comparable"'
+          { lscpu; free -h; uname -a; } > ubuntu-hardware.txt
+          python -m lumen.inference_benchmark --model "$MODEL" --device github-ubuntu-vm --repeats 3 --out lum-007a-ubuntu.json
+          python -c 'import json; r=json.load(open("lum-007a-ubuntu.json")); assert r["corpus_sha256"] == "206a9a535c8c35901bfafb2b37bbc78b311c90d777f29ecf86bd929e456d4600"; assert r["status"] == "COMPLETE"'
+      - name: Report measured results
+        if: always()
+        shell: bash
+        run: |
+          if [ -f lum-007a-ubuntu.json ]; then
+            cat lum-007a-ubuntu.json
+            {
+              echo '## LUM-007A — hosted Ubuntu VM (not a physical peer)'
+              echo '~~~json'
+              cat lum-007a-ubuntu.json
+              echo '~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Preserve raw output and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lum-007a-ubuntu
+          path: |
+            lum-007a-ubuntu.json
+            ubuntu-hardware.txt
+            ollama-version.json
+            ollama-server.log
+          if-no-files-found: warn
+          retention-days: 30
