@@ -3,6 +3,7 @@ import argparse
 from itertools import combinations, product
 import json
 import random
+from lumen.rare_event_risk import slot_risk
 
 DOMAINS = 5
 NODES = 10
@@ -76,6 +77,7 @@ def evaluate(assigned, online, target=TARGET):
     stored = sum(len(p) for p in assigned) * OBJECT_BYTES
     worst = min(counts) / len(online)
     return {
+        "rare_event_risk": slot_risk(assigned, online),
         "mean_availability": sum(counts) / total,
         "worst_object_availability": worst,
         "all_objects_meet_target": worst >= target,
