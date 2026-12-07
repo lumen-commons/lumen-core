@@ -39,7 +39,8 @@ PROMPTS = [
     ("creative", "Continue this short story in English: At dawn the engineer "
      "opened the old laptop and discovered a message from the future."),
 ]
-MODES = {"baseline": "none", "ngram": "ngram-simple", "draft": "draft-simple"}
+MODES = {"baseline": "none", "ngram": "ngram-simple",
+         "ngram_map": "ngram-map-k", "draft": "draft-simple"}
 
 
 def sha256(path):
@@ -61,14 +62,17 @@ def request(port, endpoint, payload=None, timeout=600):
     return json.loads(body)
 
 
-def command(server, target, draft, mode, port, threads, context, k):
+def command(server, target, draft, mode, port, threads, context, k, lookup=12, hits=1):
     args = [str(server), "-m", str(target), "--host", "127.0.0.1",
             "--port", str(port), "-t", str(threads), "-tb", str(threads),
             "-c", str(context), "-ngl", "0", "-np", "1",
             "--spec-type", MODES[mode]]
-    if mode != "baseline":
-        args += ["--spec-draft-n-max", str(k)]
+    if mode in ("ngram", "ngram_map"):
+        prefix = "--spec-" + MODES[mode]
+        args += [prefix+"-size-n", str(lookup), prefix+"-size-m", str(k),
+                 prefix+"-min-hits", str(hits)]
     if mode == "draft":
+        args += ["--spec-draft-n-max", str(k)]
         if draft is None:
             raise ValueError("Draft GGUF required")
         args += ["--spec-draft-model", str(draft), "--spec-draft-ngl", "0",
@@ -176,12 +180,16 @@ def summarize(rows, modes, rounds, prompts):
                            "draft_tokens":sum(r["draft_n"] or 0 for r in test),
                            "draft_counts_complete":all(r["draft_n"] is not None for r in test)})
         equal=all(r["exact_matches"]==len(prompts) for r in paired)
-        evidence=all(r["draft_counts_complete"] for r in paired) and any(r["draft_tokens"]>0 for r in paired)
+        evidence=any(r["draft_tokens"]>0 for r in paired)
+        complete=all(r["draft_counts_complete"] for r in paired)
         results[mode]={"rounds":paired,"exact_output_all":equal,
                        "median_speedup":statistics.median(r["speedup"] for r in paired),
                        "speculation_observed":evidence if mode!="baseline" else None,
+                       "draft_counts_complete":complete,
+                       "exact_speed_gate":bool(mode!="baseline" and baseline_stable and equal
+                           and all(r["speedup"]>=1.05 for r in paired)),
                        "pilot_speed_gate":bool(mode!="baseline" and baseline_stable and equal
-                           and evidence and all(r["speedup"]>=1.05 for r in paired))}
+                           and evidence and complete and all(r["speedup"]>=1.05 for r in paired))}
     return {"baseline_repeatable":baseline_stable,"modes":results,
             "energy_measured":False,"general_quality_equivalence_established":False}
 
@@ -203,10 +211,15 @@ def run(a):
     help_text=subprocess.run([str(server),"--help"],capture_output=True,text=True,
                             errors="replace",env=clean_env(),timeout=60,check=True)
     help_text=help_text.stdout+help_text.stderr
-    modes=["baseline","ngram"]+(["draft"] if draft else [])
-    flags=["--spec-type","ngram-simple","--spec-draft-n-max"]
+    modes=["baseline","ngram"]+(["ngram_map"] if a.compare_map else [])+(["draft"] if draft else [])
+    flags=["--spec-type","ngram-simple"]
+    for mode in ("ngram","ngram_map"):
+        if mode in modes:
+            flags += ["--spec-"+MODES[mode]+suffix for suffix in ("-size-n","-size-m","-min-hits")]
+    if a.compare_map:
+        flags+=["ngram-map-k"]
     if draft:
-        flags+=["draft-simple","--spec-draft-model","--spec-draft-ngl",
+        flags+=["draft-simple","--spec-draft-n-max","--spec-draft-model","--spec-draft-ngl",
                 "--spec-draft-threads","--spec-draft-threads-batch"]
     if any(f not in help_text for f in flags):
         raise RuntimeError("Unsupported llama-server build; inspect --help")
@@ -218,12 +231,13 @@ def run(a):
         raise FileExistsError("Choose a new report filename")
     logs=out.with_suffix(".logs")
     logs.mkdir(exist_ok=False)
-    report={"experiment":"LUM-013A","status":"RUNNING","runtime":(version.stdout+version.stderr).strip(),
+    report={"experiment":"LUM-013B","status":"RUNNING","runtime":(version.stdout+version.stderr).strip(),
             "binary_sha256":sha256(server),"target_sha256":sha256(target),
             "draft_sha256":sha256(draft) if draft else None,
             "platform":platform.platform(),"logical_cpus":os.cpu_count(),
             "threads":a.threads,"context":a.context,"max_tokens":a.tokens,
-            "draft_max":a.k,"prompts":PROMPTS,"temperature":0,"seed":42,
+            "draft_max":a.k,"ngram_lookup":a.lookup,"ngram_min_hits":a.hits,
+            "modes":modes,"prompts":PROMPTS,"temperature":0,"seed":42,
             "round_count":len(modes),"cache_prompt":False,"rows":[],"phases":[],
             "energy_j":None}
     save(out,report)
@@ -233,7 +247,7 @@ def run(a):
             order=modes[i:]+modes[:i]
             for mode in order:
                 log=logs/f"{i}-{mode}.log"
-                args=command(server,target,draft,mode,a.port,a.threads,a.context,a.k)
+                args=command(server,target,draft,mode,a.port,a.threads,a.context,a.k,a.lookup,a.hits)
                 phase={"round":i,"mode":mode,"status":"RUNNING","start_utc":time.strftime(
                     "%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"log":log.name}
                 report["phases"].append(phase)
@@ -266,15 +280,19 @@ def main():
     p.add_argument("--server",required=True)
     p.add_argument("--target",required=True)
     p.add_argument("--draft")
+    p.add_argument("--compare-map",action="store_true")
+    p.add_argument("--lookup",type=int,default=12)
+    p.add_argument("--hits",type=int,default=1)
     p.add_argument("--threads",type=int,default=2)
     p.add_argument("--context",type=int,default=1024)
     p.add_argument("--tokens",type=int,default=64)
     p.add_argument("--k",type=int,default=4)
     p.add_argument("--port",type=int,default=18731)
-    p.add_argument("--out",default="lum-013a.json")
+    p.add_argument("--out",default="lum-013b.json")
     a=p.parse_args()
     if not (1<=a.threads<=(os.cpu_count() or 1) and 512<=a.context<=8192
-            and 8<=a.tokens<=256 and 1<=a.k<=16 and 1024<=a.port<=65535):
+            and 8<=a.tokens<=256 and 1<=a.k<=16 and 1<=a.lookup<=64
+            and 1<=a.hits<=16 and 1024<=a.port<=65535):
         p.error("Outside pilot bounds")
     run(a)
 
