@@ -107,7 +107,7 @@ def local_server(args, port, logfile):
                 time.sleep(.25)
             else:
                 raise TimeoutError(f"Server startup timeout: {logfile}")
-            yield
+            yield proc
         finally:
             if proc.poll() is None:
                 proc.terminate()
