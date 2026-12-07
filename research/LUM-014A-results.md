@@ -1,0 +1,17 @@
+# LUM-014A — Windows pilot results (2026-12-07)
+
+Analyzed the complete operator-provided lum-014a.json (SHA-256 099a3ee08d625d8995fafe258995b674b2dc164c46a23e513621e267482ed686). No independent rerun or raw archive committed. Runtime build 13044 d9fdc03b8; target SHA-256 183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4. Windows 10, two CPU threads, two slots, total context 2048, cache RAM disabled for all modes, 24 output token cap. 108 completed measured requests, 12 prompt IDs repeated over three paired rounds.
+
+| Mode | Wall seconds | Prefill seconds | Decode seconds | Server CPU seconds | Prompt processed | Prompt reused | Output tokens | Exact matches | Max sampled RSS bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Cold | 393.586629 | 320.845854 | 71.787104 | 775.656250 | 7788 | 0 | 783 | 36/36 | 1161158656 |
+| Native | 299.214508 | 227.258479 | 71.018271 | 593.828125 | 5448 | 2340 | 783 | 32/36 | 1161785344 |
+| Affinity | 301.893150 | 228.971544 | 71.926569 | 596.125000 | 5448 | 2340 | 783 | 32/36 | 1161474048 |
+
+Median paired wall speedup vs cold: native 1.311306x, affinity 1.307118x. Affinity vs native 0.997895x; no incremental advantage. Native wall times 99.465, 100.662, 99.088 s; affinity 99.394, 100.874, 101.625 s; cold 129.920, 131.999, 131.669 s. Each reuse mode reduces processed tokens by 30.05%; native reduces wall time by 23.98% and server CPU by 23.44%. Affinity reduces wall time by 23.30% and server CPU by 23.15%. Both have 12/36 requests with positive reuse; native median hit latency 3.188 s, miss 10.743 s; affinity 3.195 s and 10.800 s. Hits are not a randomized treatment subgroup. All requested affinity slots honored.
+
+Cold baseline repeatable, no reused tokens. Native and affinity have identical token IDs, text, stop type and prefill counts for all 36 paired requests. Both differ from cold on exactly four requests (round 0 A4, round 1 A3 and C1, round 2 A4), all with positive reuse. The requested document fact remains in all four changed responses, but phrasing/continuation changes; this is not a formal task-quality evaluation. Upstream documentation explicitly warns of numerical differences across batch sizes with cache_prompt enabled (https://github.com/ggml-org/llama.cpp/blob/d9fdc03b8/tools/server/README.md). Cause not established for these runs.
+
+Both reuse gates fail due to exact output criterion; affinity incremental gate additionally fails on work and speed. No policy activation. Result supports resident prefix reuse as an existing mechanism for reducing prefill work on this workload, not an original LUMEN speedup over native caching. CPU time is not electricity; maximum sampled RSS is not true peak or total host RAM. Synthetic documents repeat a single fact, short outputs and no independent quality labels, no full native cache features or physical network tested.
+
+Next experiment recommendation: distinct factual sections and deterministic answer rubric, native cache vs cold on unseen prompts with explicit semantic correctness and safety criteria predeclared, keeping exact-output diagnostic separately. Compare against full native caching under matched resource budgets before custom scheduling. For distributed research, test cache-aware request placement across physical hosts vs load-only placement with queue and network costs; no claim that distributed execution will improve efficiency until measured. No further LRU tuning justified by this pilot.
