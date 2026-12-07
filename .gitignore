@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# LUMEN local pilot state and private keys
+.node-venv/
+.lumen-federation/
+.lumen-resilient/
+private-pilot/
+key.pem
+*.key
