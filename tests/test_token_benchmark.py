@@ -22,6 +22,20 @@ class TokenBenchmarkTests(unittest.TestCase):
         self.assertIn("127.0.0.1",a)
         self.assertIn("--spec-draft-threads",a)
         self.assertNotIn("--spec-draft-model",command("s","t",None,"ngram",18731,2,1024,4))
+    def test_explicit_ngram_parameters(self):
+        for mode, name in (("ngram","ngram-simple"),("ngram_map","ngram-map-k")):
+            a=command("s","t",None,mode,18731,2,1024,4,12,1)
+            for suffix,value in (("-size-n","12"),("-size-m","4"),("-min-hits","1")):
+                self.assertEqual(a[a.index("--spec-"+name+suffix)+1],value)
+            self.assertNotIn("--spec-draft-n-max",a)
+    def test_positive_evidence_with_missing_counts(self):
+        rows=self.rows()
+        rows[-1]["draft_n"]=None
+        r=summarize(rows,["baseline","ngram"],2,["p"])["modes"]["ngram"]
+        self.assertTrue(r["speculation_observed"])
+        self.assertTrue(r["exact_speed_gate"])
+        self.assertFalse(r["draft_counts_complete"])
+        self.assertFalse(r["pilot_speed_gate"])
     def rows(self):
         rows=[]
         for i in range(2):
