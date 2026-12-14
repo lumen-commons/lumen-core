@@ -13,3 +13,7 @@ Reproduce with four pinned parquet files and numpy/pandas/scipy/sklearn/pyarrow:
     python -m lumen.adaptive_compute_conservative --perf perf.parquet --price price.parquet --previous-train previous-train.parquet --previous-test previous-test.parquet
 
 CI stores aggregate results only. Main remains unchanged.
+
+
+## Pre-result input correction (2026-12-14)
+The first CI run [49385586990](https://github.com/lumen-commons/lumen-core/actions/runs/49385586990) passed three self-tests and downloads, but aborted in price parsing before any policy evaluation. The pinned cost table triggered the generic unexpected pricing check. The dataset card (https://huggingface.co/datasets/Wikit/RoutingCompendium-cost) documents both a dictionary of token prices and scalar model parameter counts in billions, with a specific conversion schedule. The parser now supports the documented scalar conversion as a standardized price proxy (not a measured price); consistent repeated prices are accepted, conflicting ones still fail. This extends the input protocol before any observed policy scores, without altering splits, quality thresholds, model set, calibration, or decision gate. Actual cause of the initial error (scalar or duplicate) is not yet isolated. Retain the original failed run. No results claimed.
