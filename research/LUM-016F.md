@@ -13,3 +13,18 @@ Reproduce:
     python -m lumen.adaptive_compute_robust
 
 Dependencies pinned in the CI workflow. Use CPU only. Retain all failures and freeze test after reporting. Main remains unchanged.
+
+
+## External replay results — 2026-12-14
+
+Successful CI run [49386591231](https://github.com/lumen-commons/lumen-core/actions/runs/49386591231), including three self-tests and artifact upload. 1,445 fit, 1,441 calibration, 6,468 test (114 overlapping test requests removed); 63 models and 88 candidate policies. Reference: google-gemini-3.5-flash. All selected families used reference exclusively on both populations.
+
+| Population | N | Mean reference and routed score | Recorded CNY per request | Relative saving |
+|---|---:|---:|---:|---:|
+| Standard | 3574 | .59987588 | 1.80738931 | 0% |
+| Robust | 2894 | .55961202 | 1.79449432 | 0% |
+
+Primary gate false. The quality delta is exactly zero because all policies select the same model. No evidence that adaptive routing preserves quality under perturbation while saving cost; no proof that all alternative policies are infeasible. Calibration sample size, multiplicity penalty, feature quality and candidate family may constrain selection. These are hypotheses, not established causes. Recorded benchmark costs exclude encoding and router overhead and are not independently validated. The source group identifiers were unique within each test population; this does not prove independence. No physical energy measured.
+
+## Decision
+Freeze the holdout. Park the current ARIS pre-inference routing research line rather than repeatedly changing benchmarks or weakening the target. Reopen only with materially new evidence: a demonstrated feasible quality/cost frontier on development data, independent adequate calibration, and a fresh held-out evaluation including routing overhead. Preserve negative results. Prioritize a controlled physical measurement of exact computational reuse against native caching and matched workloads (see LUM-014B), with wall energy and latency measured before making sustainability claims. No merge or deployment.
