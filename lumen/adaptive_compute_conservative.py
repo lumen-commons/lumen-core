@@ -31,12 +31,21 @@ def load(perf, price, old):
     prices={}
     for m,c in price[['model','cost']].itertuples(index=False,name=None):
         d=ast.literal_eval(c)
-        if m in prices or not isinstance(d,dict):
-            raise ValueError('unexpected model pricing')
-        prices[m]=(float(d['input'])+float(d['output']))/2
+        if isinstance(d,dict):
+            p=(float(d['input'])+float(d['output']))/2
+        elif isinstance(d,(int,float)) and not isinstance(d,bool) and math.isfinite(d) and d>0:
+            # Dataset card documents parameter count (billions) and conversion.
+            p=next((v for cap,v in ((4,.10),(8,.20),(21,.30),(41,.80),(80,.90),(110,1.80)) if d<=cap),1.80+.03*(d-110))
+        else:
+            raise ValueError(f'unsupported pricing for {m}: {d!r}')
+        if not math.isfinite(p) or p<=0:
+            raise ValueError(f'invalid price for {m}')
+        if m in prices and prices[m]!=p:
+            raise ValueError(f'conflicting pricing for {m}: {prices[m]} vs {p}')
+        prices[m]=p
     models=sorted(prices)
     if len(models)!=11 or not np.isfinite(list(prices.values())).all() or min(prices.values())<=0:
-        raise ValueError('invalid candidate costs')
+        raise ValueError(f'invalid candidate costs: {len(models)} distinct models: {models}')
     blocked={key(s) for s in old if isinstance(s,str)}
     by_key={}; duplicates=set(); overlap=set()
     for p,domain,names,scores in perf[['prompt','dataset','models_name','models_performance']].itertuples(index=False,name=None):
