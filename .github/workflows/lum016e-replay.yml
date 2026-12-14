@@ -1,0 +1,43 @@
+name: LUM-016E conservative replay
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/lum016e-replay.yml'
+      - 'lumen/adaptive_compute_conservative.py'
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.event.pull_request.head.ref == 'research/lum-016a-adaptive-compute' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.2.6 pandas==2.2.3 scipy==1.15.3 scikit-learn==1.6.1 pyarrow==19.0.1
+      - run: python -m lumen.adaptive_compute_conservative --self-test
+      - name: Fetch pinned datasets
+        run: |
+          set -eu
+          hf=https://huggingface.co/datasets
+          curl --fail --location --retry 2 --max-time 180 "$hf/Wikit/RoutingCompendium-perf/resolve/5653447076b8138752957f0c1f8e69841ae52197/data/RouterBench-00000-of-00001.parquet" -o perf.parquet
+          curl --fail --location --retry 2 --max-time 120 "$hf/Wikit/RoutingCompendium-cost/resolve/1610c06beb739c969d3c6dc6dc49781a0fd37445/data/RouterBench-00000-of-00001.parquet" -o price.parquet
+          prev=$hf/ulab-ai/xRouteBench/resolve/ea4b6e1b29d9a734f55f0a637baf326bad6aa681/llmrouter_generic
+          curl --fail --location --retry 2 --max-time 120 "$prev/train.parquet" -o previous-train.parquet
+          curl --fail --location --retry 2 --max-time 120 "$prev/test.parquet" -o previous-test.parquet
+      - name: Evaluate frozen policies
+        run: |
+          set -eu
+          python -m lumen.adaptive_compute_conservative --perf perf.parquet --price price.parquet --previous-train previous-train.parquet --previous-test previous-test.parquet > lum016e-results.json
+          cat lum016e-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lum016e-results
+          path: lum016e-results.json
+          retention-days: 30

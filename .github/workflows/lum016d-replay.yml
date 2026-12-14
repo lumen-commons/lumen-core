@@ -1,0 +1,42 @@
+name: LUM-016D external replay
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/lum016d-replay.yml'
+      - 'lumen/adaptive_compute_llm.py'
+      - 'research/tests/test_adaptive_compute_llm.py'
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.event.pull_request.head.ref == 'research/lum-016a-adaptive-compute' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.2.6 pandas==2.2.3 scipy==1.15.3 scikit-learn==1.6.1 pyarrow==19.0.1
+      - run: python -m unittest discover -s research/tests -p test_adaptive_compute_llm.py -v
+      - name: Fetch pinned public dataset
+        run: |
+          set -eu
+          base=https://huggingface.co/datasets/ulab-ai/xRouteBench/resolve/ea4b6e1b29d9a734f55f0a637baf326bad6aa681
+          curl --fail --location --retry 2 --max-time 120 "$base/llmrouter_generic/train.parquet" -o train.parquet
+          curl --fail --location --retry 2 --max-time 120 "$base/llmrouter_generic/test.parquet" -o test.parquet
+          curl --fail --location --retry 2 --max-time 120 "$base/llm_candidates/train.parquet" -o prices.parquet
+      - name: Evaluate frozen policies
+        run: |
+          set -eu
+          python -m lumen.adaptive_compute_llm --train train.parquet --test test.parquet --prices prices.parquet > lum016d-results.json
+          cat lum016d-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lum016d-results
+          path: lum016d-results.json
+          retention-days: 30
