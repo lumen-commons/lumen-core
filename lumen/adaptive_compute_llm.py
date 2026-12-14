@@ -22,8 +22,11 @@ def prepare(rows, prices, models):
     if not set(models) <= set(prices.index):
         raise ValueError('missing prices')
     rows = rows.copy()
-    if rows[['task_name','task_id','query','model_name']].isna().any().any():
-        raise ValueError('missing identifiers')
+    # Only query/model identify the panel; task metadata is not used by any policy.
+    # Missing optional metadata must not discard otherwise valid observations.
+    missing = rows[['query','model_name']].isna().sum()
+    if missing.any():
+        raise ValueError(f'missing required identifiers: {missing.to_dict()}')
     rows['key'] = rows['query'].map(prompt_key)
     rows = rows.merge(prices[['input_price_per_1m','output_price_per_1m']], left_on='model_name', right_index=True, validate='many_to_one')
     raw = rows[['performance','input_tokens','output_tokens','input_price_per_1m','output_price_per_1m','response_time']].to_numpy(float)
