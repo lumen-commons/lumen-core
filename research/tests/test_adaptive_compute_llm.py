@@ -10,6 +10,12 @@ class ReplayTests(unittest.TestCase):
         return pd.DataFrame([dict(task_name='fixture',task_id=str(i),query=('easy' if i%2 else 'hard')+f' example {i}',model_name=m,performance=float(m=='strong' or i%2==1),input_tokens=10,output_tokens=10,response_time=1.) for i in range(start,start+n) for m in self.models])
     def test_incomplete_panel(self):
         x=prepare(self.rows(0,10).iloc[:-1],self.prices,self.models); self.assertEqual(len(x['keys']),9); self.assertEqual(x['dropped'],1)
+    def test_nullable_task_metadata(self):
+        x=self.rows(0,10); x.loc[0,['task_id','task_name']]=None
+        self.assertEqual(len(prepare(x,self.prices,self.models)['keys']),10)
+    def test_missing_required_identifier(self):
+        x=self.rows(0,10); x.loc[0,'query']=None
+        with self.assertRaisesRegex(ValueError,'missing required identifiers'): prepare(x,self.prices,self.models)
     def test_bad_score(self):
         x=self.rows(0,10); x.loc[0,'performance']=2
         with self.assertRaises(ValueError): prepare(x,self.prices,self.models)
