@@ -1,0 +1,35 @@
+name: LUM-016F robustness replay
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/lum016f-replay.yml'
+      - 'lumen/adaptive_compute_robust.py'
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.event.pull_request.head.ref == 'research/lum-016f-robust-routing' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.2.6 scipy==1.15.3 scikit-learn==1.6.1 pyarrow==19.0.1 datasets==3.6.0
+      - run: python -m lumen.adaptive_compute_robust --self-test
+      - name: Evaluate frozen policies
+        run: |
+          set -eu
+          python -m lumen.adaptive_compute_robust > lum016f-results.json
+          cat lum016f-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lum016f-results
+          path: lum016f-results.json
+          retention-days: 30
